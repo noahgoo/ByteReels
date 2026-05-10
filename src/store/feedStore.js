@@ -23,6 +23,7 @@ const INITIAL_STATE = {
   shuffleEnabled: false,
   cursor: 0,
   channels: loadChannels(),
+  playbackRate: 1,
 }
 
 const useFeedStore = create((set) => ({
@@ -38,6 +39,11 @@ const useFeedStore = create((set) => ({
   setSpeedFilter: (speed) => {
     localStorage.setItem('bytereels_speed_filter', speed)
     set({ speedFilter: speed, cursor: 0 })
+  },
+
+  setPlaybackRate: (rate) => {
+    localStorage.setItem('bytereels_playback_rate', String(rate))
+    set({ playbackRate: rate })
   },
 
   toggleShuffle: () => set((s) => ({ shuffleEnabled: !s.shuffleEnabled, cursor: 0 })),
@@ -74,6 +80,13 @@ export function loadPersistedFilter() {
 
 export function loadPersistedSpeedFilter() {
   return localStorage.getItem('bytereels_speed_filter') ?? 'any'
+}
+
+export function loadPersistedPlaybackRate() {
+  const stored = localStorage.getItem('bytereels_playback_rate')
+  const rate = stored ? parseFloat(stored) : 1
+  const valid = [1, 1.25, 1.5, 2, 0.75]
+  return valid.includes(rate) ? rate : 1
 }
 
 export default useFeedStore

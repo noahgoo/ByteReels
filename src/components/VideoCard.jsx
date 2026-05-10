@@ -1,6 +1,7 @@
-import { useRef, useState, useEffect } from 'react'
+import { useRef, useEffect } from 'react'
 import YouTubeEmbed from './YouTubeEmbed.jsx'
 import { formatDuration, timeAgo } from '../utils/format.js'
+import useFeedStore from '../store/feedStore.js'
 
 const PLAYBACK_SPEEDS = [1, 1.25, 1.5, 2, 0.75]
 
@@ -30,28 +31,23 @@ export default function VideoCard({
 }) {
   const initial = video.channelName.charAt(0).toUpperCase()
   const embedRef = useRef(null)
-  const [speedIndex, setSpeedIndex] = useState(0)
+  const playbackRate = useFeedStore((s) => s.playbackRate)
+  const storeSetPlaybackRate = useFeedStore((s) => s.setPlaybackRate)
+  const speedIndex = PLAYBACK_SPEEDS.includes(playbackRate) ? PLAYBACK_SPEEDS.indexOf(playbackRate) : 0
   const currentSpeed = PLAYBACK_SPEEDS[speedIndex]
 
+  // Apply the stored rate whenever this card becomes active
   useEffect(() => {
-    if (!isActive) {
-      setSpeedIndex(0)
-      embedRef.current?.setPlaybackRate?.(1)
+    if (isActive) {
+      embedRef.current?.setPlaybackRate?.(playbackRate)
     }
-  }, [isActive])
-
-  useEffect(() => {
-    setSpeedIndex(0)
-    embedRef.current?.setPlaybackRate?.(1)
-  }, [video.id])
+  }, [isActive, playbackRate])
 
   function handlePlaybackSpeedTap() {
-    setSpeedIndex((i) => {
-      const next = (i + 1) % PLAYBACK_SPEEDS.length
-      const nextRate = PLAYBACK_SPEEDS[next]
-      embedRef.current?.setPlaybackRate?.(nextRate)
-      return next
-    })
+    const nextIndex = (speedIndex + 1) % PLAYBACK_SPEEDS.length
+    const nextRate = PLAYBACK_SPEEDS[nextIndex]
+    embedRef.current?.setPlaybackRate?.(nextRate)
+    storeSetPlaybackRate(nextRate)
   }
 
   return (
