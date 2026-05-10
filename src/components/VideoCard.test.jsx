@@ -3,6 +3,7 @@ import { forwardRef, useImperativeHandle } from 'react'
 import { render, screen, fireEvent } from '@testing-library/react'
 import VideoCard from './VideoCard.jsx'
 import { formatDuration, timeAgo } from '../utils/format.js'
+import useFeedStore from '../store/feedStore.js'
 
 // forwardRef mock so VideoCard can attach embedRef without React warnings.
 // Exposes seekBy / setPlaybackRate spies for control tests.
@@ -32,6 +33,7 @@ const video = {
 describe('VideoCard', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    useFeedStore.setState(useFeedStore.getInitialState())
   })
 
   it('renders the video title', () => {
@@ -126,7 +128,7 @@ describe('VideoCard', () => {
     expect(setPlaybackRateSpy).toHaveBeenLastCalledWith(1.5)
   })
 
-  it('resets playback speed to 1× when card becomes inactive and restores label when active again', () => {
+  it('persists playback speed when card transitions between active and inactive states', () => {
     const { rerender } = render(<VideoCard video={video} isActive={true} />)
     const speedBtn = () => screen.getByRole('button', { name: /playback speed/i })
     fireEvent.click(speedBtn())
@@ -135,10 +137,11 @@ describe('VideoCard', () => {
 
     setPlaybackRateSpy.mockClear()
     rerender(<VideoCard video={video} isActive={false} />)
-    expect(setPlaybackRateSpy).toHaveBeenCalledWith(1)
+    // speed is stored globally — should NOT be reset to 1 on deactivation
+    expect(setPlaybackRateSpy).not.toHaveBeenCalledWith(1)
 
     rerender(<VideoCard video={video} isActive={true} />)
-    expect(screen.getByRole('button', { name: /playback speed/i })).toHaveTextContent('1×')
+    expect(screen.getByRole('button', { name: /playback speed/i })).toHaveTextContent('1.5×')
   })
 
   it('does not render share button when onShare is omitted', () => {

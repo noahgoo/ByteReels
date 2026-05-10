@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
 import useFeedStore from "./store/feedStore.js";
-import { loadPersistedFilter, loadPersistedSpeedFilter } from "./store/feedStore.js";
+import { loadPersistedFilter, loadPersistedSpeedFilter, loadPersistedPlaybackRate } from "./store/feedStore.js";
 import {
   fetchAllVideos,
   clearVideoCache,
@@ -24,6 +24,7 @@ function Feed() {
   const setVideos = useFeedStore((s) => s.setVideos);
   const setFilter = useFeedStore((s) => s.setFilter);
   const setSpeedFilter = useFeedStore((s) => s.setSpeedFilter);
+  const setPlaybackRate = useFeedStore((s) => s.setPlaybackRate);
   const channels = useFeedStore((s) => s.channels);
   const [refreshKey, setRefreshKey] = useState(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -31,11 +32,12 @@ function Feed() {
   const isOnline = useOnlineStatus();
   const notInterestedRef = useRef(null);
 
-  // Restore active filters from localStorage on mount
+  // Restore active filters and playback rate from localStorage on mount
   useEffect(() => {
     setFilter(loadPersistedFilter());
     setSpeedFilter(loadPersistedSpeedFilter());
-  }, [setFilter, setSpeedFilter]);
+    setPlaybackRate(loadPersistedPlaybackRate());
+  }, [setFilter, setSpeedFilter, setPlaybackRate]);
 
   useEffect(() => {
     if (USE_MOCK) {

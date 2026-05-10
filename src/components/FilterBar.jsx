@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import useFeedStore from '../store/feedStore.js'
 
 const SPEED_OPTIONS = [
@@ -35,13 +36,24 @@ export default function FilterBar({ onNotInterested } = {}) {
 
   const [topicOpen, setTopicOpen] = useState(false)
   const [speedOpen, setSpeedOpen] = useState(false)
-  const containerRef = useRef(null)
+  const [topicPos, setTopicPos] = useState({ top: 0, left: 0 })
+  const [speedPos, setSpeedPos] = useState({ top: 0, left: 0 })
 
-  // Close both dropdowns when clicking outside
+  const containerRef = useRef(null)
+  const topicBtnRef = useRef(null)
+  const speedBtnRef = useRef(null)
+  const topicDropRef = useRef(null)
+  const speedDropRef = useRef(null)
+
+  // Close dropdowns when clicking outside both the bar and the portaled dropdowns
   useEffect(() => {
     if (!topicOpen && !speedOpen) return
     const onPointerDown = (e) => {
-      if (!containerRef.current?.contains(e.target)) {
+      if (
+        !containerRef.current?.contains(e.target) &&
+        !topicDropRef.current?.contains(e.target) &&
+        !speedDropRef.current?.contains(e.target)
+      ) {
         setTopicOpen(false)
         setSpeedOpen(false)
       }
@@ -50,6 +62,24 @@ export default function FilterBar({ onNotInterested } = {}) {
     return () => document.removeEventListener('pointerdown', onPointerDown)
   }, [topicOpen, speedOpen])
 
+  function handleTopicClick() {
+    if (!topicOpen) {
+      const rect = topicBtnRef.current?.getBoundingClientRect()
+      if (rect) setTopicPos({ top: rect.bottom + 4, left: rect.left })
+    }
+    setTopicOpen((v) => !v)
+    setSpeedOpen(false)
+  }
+
+  function handleSpeedClick() {
+    if (!speedOpen) {
+      const rect = speedBtnRef.current?.getBoundingClientRect()
+      if (rect) setSpeedPos({ top: rect.bottom + 4, left: rect.left })
+    }
+    setSpeedOpen((v) => !v)
+    setTopicOpen(false)
+  }
+
   const topicLabel = activeFilter === 'all' ? 'All topics' : activeFilter
   const speedLabel = SPEED_OPTIONS.find((o) => o.key === speedFilter)?.label ?? 'Any length'
   const speedActive = speedFilter !== 'any'
@@ -57,105 +87,43 @@ export default function FilterBar({ onNotInterested } = {}) {
   return (
     <div
       ref={containerRef}
-      className="shrink-0 relative max-w-full px-4 py-2 flex items-center gap-2 overflow-x-auto overscroll-x-contain [&::-webkit-scrollbar]:hidden"
+      className="shrink-0 max-w-full px-4 py-2 flex items-center gap-2 overflow-x-auto overscroll-x-contain [&::-webkit-scrollbar]:hidden"
       style={{ scrollbarWidth: 'none' }}
     >
       {/* Topic filter trigger */}
-      <div className="relative">
-        <button
-          onClick={() => { setTopicOpen((v) => !v); setSpeedOpen(false) }}
-          aria-haspopup="listbox"
-          aria-expanded={topicOpen}
-          className="flex items-center gap-2 h-11 px-4 rounded-full bg-neutral-800 border border-neutral-700 text-sm font-medium text-neutral-200 transition-colors active:bg-neutral-700"
-        >
-          <span>{topicLabel}</span>
-          <ChevronIcon open={topicOpen} />
-        </button>
-
-        {topicOpen && (
-          <div
-            role="listbox"
-            aria-label="Filter by topic"
-            className="absolute left-0 top-[calc(100%+4px)] z-20 min-w-48 rounded-2xl bg-neutral-900 border border-neutral-700 p-3 shadow-xl"
-          >
-            <div className="flex flex-wrap gap-2">
-              {['all', ...ALL_TAGS].map((tag) => {
-                const isActive = activeFilter === tag
-                return (
-                  <button
-                    key={tag}
-                    role="option"
-                    aria-selected={isActive}
-                    aria-pressed={isActive}
-                    onClick={() => { setFilter(tag); setTopicOpen(false) }}
-                    className={`h-11 px-4 rounded-full text-sm font-medium transition-colors
-                      ${isActive
-                        ? 'bg-white text-[#0d0d0d]'
-                        : 'bg-neutral-800 text-neutral-300 border border-neutral-700 active:bg-neutral-700'
-                      }`}
-                  >
-                    {tag === 'all' ? 'All' : tag}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-        )}
-      </div>
+      <button
+        ref={topicBtnRef}
+        onClick={handleTopicClick}
+        aria-haspopup="listbox"
+        aria-expanded={topicOpen}
+        className="shrink-0 flex items-center gap-2 h-11 px-4 rounded-full bg-neutral-800 border border-neutral-700 text-sm font-medium text-neutral-200 transition-colors active:bg-neutral-700"
+      >
+        <span>{topicLabel}</span>
+        <ChevronIcon open={topicOpen} />
+      </button>
 
       {/* Speed filter trigger */}
-      <div className="relative">
-        <button
-          onClick={() => { setSpeedOpen((v) => !v); setTopicOpen(false) }}
-          aria-haspopup="listbox"
-          aria-expanded={speedOpen}
-          className={`flex items-center gap-2 h-11 px-4 rounded-full border text-sm font-medium transition-colors
-            ${speedActive
-              ? 'bg-white text-[#0d0d0d] border-white'
-              : 'bg-neutral-800 border-neutral-700 text-neutral-200 active:bg-neutral-700'
-            }`}
-        >
-          <span>{speedLabel}</span>
-          <ChevronIcon open={speedOpen} />
-        </button>
-
-        {speedOpen && (
-          <div
-            role="listbox"
-            aria-label="Filter by duration"
-            className="absolute left-0 top-[calc(100%+4px)] z-20 min-w-44 rounded-2xl bg-neutral-900 border border-neutral-700 p-3 shadow-xl"
-          >
-            <div className="flex flex-wrap gap-2">
-              {SPEED_OPTIONS.map(({ key, label }) => {
-                const isActive = speedFilter === key
-                return (
-                  <button
-                    key={key}
-                    role="option"
-                    aria-selected={isActive}
-                    aria-pressed={isActive}
-                    onClick={() => { setSpeedFilter(key); setSpeedOpen(false) }}
-                    className={`h-11 px-4 rounded-full text-sm font-medium transition-colors
-                      ${isActive
-                        ? 'bg-white text-[#0d0d0d]'
-                        : 'bg-neutral-800 text-neutral-300 border border-neutral-700 active:bg-neutral-700'
-                      }`}
-                  >
-                    {label}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-        )}
-      </div>
+      <button
+        ref={speedBtnRef}
+        onClick={handleSpeedClick}
+        aria-haspopup="listbox"
+        aria-expanded={speedOpen}
+        className={`shrink-0 flex items-center gap-2 h-11 px-4 rounded-full border text-sm font-medium transition-colors
+          ${speedActive
+            ? 'bg-white text-[#0d0d0d] border-white'
+            : 'bg-neutral-800 border-neutral-700 text-neutral-200 active:bg-neutral-700'
+          }`}
+      >
+        <span>{speedLabel}</span>
+        <ChevronIcon open={speedOpen} />
+      </button>
 
       {/* Shuffle toggle */}
       <button
         onClick={toggleShuffle}
         aria-label="Shuffle feed"
         aria-pressed={shuffleEnabled}
-        className={`flex items-center justify-center h-11 w-11 rounded-full border transition-colors
+        className={`shrink-0 flex items-center justify-center h-11 w-11 rounded-full border transition-colors
           ${shuffleEnabled
             ? 'bg-orange-500/20 border-orange-500 text-orange-400'
             : 'bg-neutral-800 border-neutral-700 text-neutral-400 active:bg-neutral-700'
@@ -176,7 +144,7 @@ export default function FilterBar({ onNotInterested } = {}) {
           type="button"
           onClick={() => onNotInterested()}
           aria-label="Not interested — hide this video from your feed"
-          className="flex items-center justify-center h-11 w-11 shrink-0 rounded-full border border-neutral-700 bg-neutral-800 text-neutral-400 transition-colors active:bg-neutral-700"
+          className="shrink-0 flex items-center justify-center h-11 w-11 rounded-full border border-neutral-700 bg-neutral-800 text-neutral-400 transition-colors active:bg-neutral-700"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -195,6 +163,74 @@ export default function FilterBar({ onNotInterested } = {}) {
             <path d="m2 2 20 20" />
           </svg>
         </button>
+      )}
+
+      {/* Topic dropdown — portaled to body to escape overflow-x-auto clipping */}
+      {topicOpen && createPortal(
+        <div
+          ref={topicDropRef}
+          role="listbox"
+          aria-label="Filter by topic"
+          style={{ position: 'fixed', top: topicPos.top, left: topicPos.left, zIndex: 9999 }}
+          className="min-w-48 rounded-2xl bg-neutral-900 border border-neutral-700 p-3 shadow-xl"
+        >
+          <div className="flex flex-wrap gap-2">
+            {['all', ...ALL_TAGS].map((tag) => {
+              const isActive = activeFilter === tag
+              return (
+                <button
+                  key={tag}
+                  role="option"
+                  aria-selected={isActive}
+                  aria-pressed={isActive}
+                  onClick={() => { setFilter(tag); setTopicOpen(false) }}
+                  className={`h-11 px-4 rounded-full text-sm font-medium transition-colors
+                    ${isActive
+                      ? 'bg-white text-[#0d0d0d]'
+                      : 'bg-neutral-800 text-neutral-300 border border-neutral-700 active:bg-neutral-700'
+                    }`}
+                >
+                  {tag === 'all' ? 'All' : tag}
+                </button>
+              )
+            })}
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* Speed dropdown — portaled to body to escape overflow-x-auto clipping */}
+      {speedOpen && createPortal(
+        <div
+          ref={speedDropRef}
+          role="listbox"
+          aria-label="Filter by duration"
+          style={{ position: 'fixed', top: speedPos.top, left: speedPos.left, zIndex: 9999 }}
+          className="min-w-44 rounded-2xl bg-neutral-900 border border-neutral-700 p-3 shadow-xl"
+        >
+          <div className="flex flex-wrap gap-2">
+            {SPEED_OPTIONS.map(({ key, label }) => {
+              const isActive = speedFilter === key
+              return (
+                <button
+                  key={key}
+                  role="option"
+                  aria-selected={isActive}
+                  aria-pressed={isActive}
+                  onClick={() => { setSpeedFilter(key); setSpeedOpen(false) }}
+                  className={`h-11 px-4 rounded-full text-sm font-medium transition-colors
+                    ${isActive
+                      ? 'bg-white text-[#0d0d0d]'
+                      : 'bg-neutral-800 text-neutral-300 border border-neutral-700 active:bg-neutral-700'
+                    }`}
+                >
+                  {label}
+                </button>
+              )
+            })}
+          </div>
+        </div>,
+        document.body
       )}
     </div>
   )
